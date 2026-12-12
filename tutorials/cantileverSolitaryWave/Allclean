@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+case_dir="$(cd "$(dirname "$0")" && pwd)"
+cd "$case_dir"
+
+rm -rf 0 processor* postProcessing waveGauges strainGauges \
+    constant/fluid/polyMesh constant/fluid/triSurface constant/solid/polyMesh \
+    [1-9]* 0.[0-9]*
+rm -f constant/polyMesh constant/triSurface \
+    system/cellSetDict system/refineMeshDict system/setFieldsDict 0/alpha1 \
+    history_*.bin history_*.geom *.csv log.*
+
+for d in system/decomposeParDict system/fluid/decomposeParDict system/solid/decomposeParDict; do
+    if [[ -f "$d" ]]; then
+        sed -i "s/^numberOfSubdomains[[:space:]].*;/numberOfSubdomains 16;/" "$d"
+    fi
+done
+
+echo "Cleaned tutorial case cantileverSolitaryWave."

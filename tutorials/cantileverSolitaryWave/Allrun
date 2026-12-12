@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+case_dir="$(cd "$(dirname "$0")" && pwd)"
+repo_dir="${WAVEFLEXIB_ROOT:-$(cd "$case_dir/../.." && pwd)}"
+source "$repo_dir/scripts/env.sh"
+
+cd "$case_dir"
+
+_avail_procs="$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
+if [[ -z "${NP:-}" ]]; then
+    if [[ "$_avail_procs" -lt 16 ]]; then
+        NP="$_avail_procs"
+    else
+        NP=16
+    fi
+fi
+MESH_ONLY="${MESH_ONLY:-0}"
+
+echo "=== Preparing initial fields and meshes ==="
+rm -rf 0 processor* postProcessing waveGauges strainGauges \
+    constant/fluid/polyMesh constant/fluid/triSurface constant/solid/polyMesh \
+    [1-9]* 0.[0-9]*
+rm -f constant/polyMesh constant/triSurface \
+    system/cellSetDict system/refineMeshDict system/setFieldsDict 0/alpha1 \
+    history_*.bin history_*.geom *.csv log.*
+cp -r 0.org 0
+mkdir -p constant/fluid/polyMesh constant/fluid/triSurface constant/solid/polyMesh
+
+cp system/fluid/blockMeshDict constant/fluid/polyMesh/blockMeshDict
+cp system/solid/blockMeshDict constant/solid/polyMesh/blockMeshDict
+
+blockMesh -region fluid > log.blockMesh.fluid 2>&1
+blockMesh -region solid > log.blockMesh.solid 2>&1
+
+echo "=== Applying 3-level nested local refinement around cantilever ==="
+ln -s fluid/polyMesh constant/polyMesh
+for level in 1 2 3; do
+    cp "system/fluid/cellSetDict.refine${level}" system/cellSetDict
+    cp "system/fluid/refineMeshDict.refine${level}" system/refineMeshDict
+    cellSet > "log.cellSet.refine${level}" 2>&1
+    refineMesh -dict -overwrite > "log.refineMesh.refine${level}" 2>&1
+done
+rm -f constant/polyMesh system/cellSetDict system/refineMeshDict
+rm -rf constant/fluid/polyMesh/sets 0/polyMesh
+
+echo "=== Triangulating solid boundary to closed IB surface ==="
+surfaceMeshTriangulate -region solid constant/fluid/triSurface/interface.ftr > log.surfaceMeshTriangulate.ftr 2>&1
+surfaceMeshTriangulate -region solid constant/fluid/triSurface/interface.stl > log.surfaceMeshTriangulate.stl 2>&1
+
+changeDictionary -region fluid -instance constant > log.changeDictionary.fluid 2>&1
+
+echo "=== Initializing still-water free surface (h = 0.250 m) ==="
+ln -s fluid/polyMesh constant/polyMesh
+ln -s fluid/triSurface constant/triSurface
+cp system/fluid/setFieldsDict system/setFieldsDict
+ln -s fluid/alpha1 0/alpha1
+setFields > log.setFields.fluid 2>&1
+rm -f constant/polyMesh constant/triSurface system/setFieldsDict 0/alpha1
+
+if [[ "$NP" -gt 1 ]]; then
+    echo "=== Decomposing fluid and solid domains for NP=$NP ==="
+    for d in system/decomposeParDict system/fluid/decomposeParDict system/solid/decomposeParDict; do
+        sed -i "s/^numberOfSubdomains[[:space:]].*;/numberOfSubdomains ${NP};/" "$d"
+    done
+    decomposePar -region fluid > log.decomposePar.fluid 2>&1
+    decomposePar -region solid > log.decomposePar.solid 2>&1
+fi
+
+if [[ "$MESH_ONLY" == "1" ]]; then
+    echo "Mesh and initial fields ready (MESH_ONLY=1)."
+    exit 0
+fi
+
+echo "=== Running waveFlexIbFoam (NP=$NP) ==="
+run_rc=0
+if [[ "$NP" -eq 1 ]]; then
+    waveFlexIbFoam > log.waveFlexIbFoam 2>&1 || run_rc=$?
+else
+    if [[ "$NP" -gt "$_avail_procs" ]] && mpirun --help 2>&1 | grep -q -- "--oversubscribe"; then
+        mpirun --oversubscribe -np "$NP" waveFlexIbFoam -parallel > log.waveFlexIbFoam 2>&1 || run_rc=$?
+    else
+        mpirun -np "$NP" waveFlexIbFoam -parallel > log.waveFlexIbFoam 2>&1 || run_rc=$?
+    fi
+fi
+if [[ "$run_rc" -ne 0 ]] || grep -q "FOAM FATAL" log.waveFlexIbFoam; then
+    echo "ERROR: waveFlexIbFoam failed (exit code $run_rc). Inspect log.waveFlexIbFoam." >&2
+    exit "${run_rc:-1}"
+fi
+echo "Simulation finished."

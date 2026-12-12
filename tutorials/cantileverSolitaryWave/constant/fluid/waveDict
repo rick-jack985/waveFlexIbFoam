@@ -1,0 +1,31 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | foam-extend: Open Source CFD                    |
+|  \\    /   O peration     | Version:     4.0                                |
+|   \\  /    A nd           | Web:         http://www.foam-extend.org         |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant/fluid";
+    object      waveDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Solitary wave benchmark (H = 0.064 m, h = 0.250 m, Grimshaw solitary-wave theory)
+waveType        solitary;
+waveTheory      Grimshaw;
+
+genAbs          1;
+absDir          0.0;
+nPaddles        1;
+
+waveHeight      0.064;
+waterDepth      0.250;
+waveDir         0.0;
+
+rereadAlpha     false;
+rereadU         false;

@@ -1,0 +1,3 @@
+2DWaveAbsorptionVelocity/waveAbsorptionVelocity2DFvPatchVectorField.C
+
+LIB = $(FOAM_USER_LIBBIN)/libwaveFlexIbWaveAbsorption

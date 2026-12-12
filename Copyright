@@ -1,0 +1,57 @@
+waveFlexIbFoam - Copyright and Upstream Attribution Notice
+==========================================================
+
+1. waveFlexIbFoam Developments and Extensions
+---------------------------------------------
+Copyright (C) 2026 Yuan Gao, Xuchen Liu, Jing Yuan
+Department of Hydraulic Engineering, Tsinghua University, Beijing, China.
+
+All newly written source files and Fluid-Structure Interaction (FSI) /
+Immersed-Boundary Method (IBM) modifications introduced in waveFlexIbFoam are
+free software: you can redistribute them and/or modify them under the terms of
+the GNU General Public License as published by the Free Software Foundation,
+either version 3 of the License, or (at your option) any later version. See the
+accompanying file LICENSE for the full license text.
+
+
+2. Bundled and Adapted Upstream Open-Source Components
+------------------------------------------------------
+waveFlexIbFoam builds upon and adapts code from three GPL-compatible open-source
+projects. Original copyright and license notices are retained in the respective
+source files:
+
+(a) foam-extend 4.0
+    Web: http://www.foam-extend.org
+    Paths:
+      - src/immersedBoundary/
+      - src/immersedBoundaryTurbulence/
+      - src/immersedBoundaryForce/
+      - src/immersedBoundaryDynamicMesh/
+      - src/turbulenceModels/
+      - src/coupling/fluidModels/interDyMIbFluid/limitU.H
+    Copyright (C) Hrvoje Jasak, Wikki Ltd.; Zeljko Tukovic, FSB Zagreb;
+    FOAMcore; OpenCFD Ltd.; and foam-extend contributors. All rights reserved.
+    Licensed under the GNU General Public License v3.0 or later.
+
+(b) solids4Foam
+    Web: https://www.solids4foam.com
+    Paths:
+      - applications/solvers/waveFlexIbFoam/
+      - src/blockCoupledSolids4FoamTools/
+      - src/coupling/fluidModels/interDyMIbFluid/
+      - src/coupling/fluidSolidInterfaces/
+      - src/coupling/materialLaws/neoHookeanElasticV4Safe/
+    Copyright (C) Philip Cardiff, University College Dublin; Zeljko Tukovic,
+    FSB Zagreb; and solids4Foam contributors (including Danial Khazaei for
+    multi-interface extensions and David Blom for radial-basis-function
+    interpolation wrappers). All rights reserved.
+    Licensed under the GNU General Public License (v2.0 or later / v3.0 or
+    later, redistributed here under GPL v3.0 or later).
+
+(c) olaFlow
+    Web: https://github.com/phicau/olaFlow
+    Paths:
+      - src/waves/
+    Copyright (C) Pablo Higuera and olaFlow contributors (originally derived
+    from IHFOAM).
+    Licensed under the GNU General Public License v3.0 or later.

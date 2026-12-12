@@ -1,0 +1,684 @@
+/*---------------------------------------------------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           | Copyright held by original author
+     \\/     M anipulation  |
+-------------------------------------------------------------------------------
+License
+    This file is part of OpenFOAM.
+
+    OpenFOAM is free software; you can redistribute it and/or modify it
+    under the terms of the GNU General Public License as published by the
+    Free Software Foundation; either version 2 of the License, or (at your
+    option) any later version.
+
+    OpenFOAM is distributed in the hope that it will be useful, but WITHOUT
+    ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+    FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+    for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with OpenFOAM; if not, write to the Free Software Foundation,
+    Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
+
+Class
+    fluidSolidIbInterface
+
+Description
+    Base class for immersed-boundary fluid-solid interface coupling via
+    conformal and non-conformal bridge meshes (adapted from fluidSolidInterface
+    in solids4Foam).
+
+Author
+    Zeljko Tukovic, FSB Zagreb.  All rights reserved.
+    Philip Cardiff, UCD. All rights reserved.
+    Extended to multiple interfaces by Danial Khazaei
+    Modified for waveFlexIbFoam by Yuan Gao, Xuchen Liu, Jing Yuan (2026).
+
+SourceFiles
+    fluidSolidIbInterface.C
+
+\*---------------------------------------------------------------------------*/
+
+#ifndef fluidSolidIbInterface_H
+#define fluidSolidIbInterface_H
+
+#include "physicsModel.H"
+#include "IOdictionary.H"
+#include "dynamicFvMesh.H"
+#include "autoPtr.H"
+#include "runTimeSelectionTables.H"
+#include "fluidModel.H"
+#include "solidModel.H"
+#include "interfaceToInterfaceIbMapping.H"
+#include "immersedBoundaryForces.H"
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+namespace Foam
+{
+
+/*---------------------------------------------------------------------------*\
+                           Class fluidSolidIbInterface Declaration
+\*---------------------------------------------------------------------------*/
+
+class fluidSolidIbInterface
+:
+    public physicsModel,
+    public IOdictionary
+{
+    // Private data
+
+        //- FSI properties dictionary
+        mutable dictionary fsiProperties_;
+        mutable standAlonePatch* globalpp_;
+        
+        mutable labelList* pointToGlobalAddrPtr_;
+        
+        mutable labelList* faceToGlobalAddrPtr_;
+       
+
+        //- Flow solver
+        autoPtr<fluidModel> fluid_;
+
+        //- Solid solver
+        autoPtr<solidModel> solid_;
+        
+        // Transport properties dictionary
+        IOdictionary transportProperties_;
+
+        //- Kinematic viscosity
+        dimensionedScalar nu_;
+
+        //- Density
+        dimensionedScalar rho_;
+
+        //- Solid interface patch names
+        wordList solidPatchNames_;
+
+        //- Fluid interface patch Names
+        wordList fluidPatchNames_;
+
+        //- Solid interface patch indices
+        labelList solidPatchIndices_;
+
+        //- Fluid interface patch indices
+        labelList fluidPatchIndices_;
+
+        //- Number of global poly patches
+        label nGlobalPatches_;
+
+        //- Mapping objects for passing fields between the pairs of solid and
+        //  fluid interfaces
+        //  e.g. this could be RBF or GGI or a direct map or other
+        mutable PtrList<interfaceToInterfaceIbMapping> interfaceToInterfaceList_;
+        mutable PtrList<interfaceToInterfaceIbMapping> interfaceToInterfacelist;
+
+        //- Outer correction loop stoping tolerance
+        const scalar outerCorrTolerance_;
+
+        //- Relative interface-traction correction tolerance
+        const scalar forceCorrTolerance_;
+
+        //- Maximal number of outer correctors
+        const label nOuterCorr_;
+
+        //- Optional additional mesh correction step after FSI loop
+        const Switch additionalMeshCorrection_;
+
+        //- Fsi coupling on/off
+        Switch coupled_;
+
+        //- Optional: enable coupling after specified time
+        const scalar couplingStartTime_;
+        
+
+        //- Predictor on/off
+        const Switch predictor_;
+
+        //- Interface deformation limit
+        const scalar interfaceDeformationLimit_;
+
+        //- List of fluid zones point displacements
+        List<vectorField> fluidZonesPointsDispls_;
+
+        //- List of fluid zones ref. point displacements
+        List<vectorField> fluidZonesPointsDisplsRef_;
+
+        //- List of fluid zones previous point displacements
+        List<vectorField> fluidZonesPointsDisplsPrev_;
+
+        //- List of solid zones point displacements
+        List<vectorField> solidZonesPointsDispls_;
+        
+        List<vectorField> ftrpointsdispls_;
+        
+ 
+
+
+        //- List of solid zones ref. point displacements
+        List<vectorField> solidZonesPointsDisplsRef_;
+
+        //- List of interfaces point displacements
+        List<vectorField> interfacesPointsDispls_;
+
+        //- List of interfaces ref. point displacements
+        List<vectorField> interfacesPointsDisplsPrev_;
+
+        //- List of current FSI residuals
+        List<vectorField> residuals_;
+
+        //- List of Previous FSI residuals
+        List<vectorField> residualsPrev_;
+
+        //- List of maximal residuals norm
+        List<scalar> maxResidualsNorm_;
+
+        //- List of maximal interfaces displacements norm
+        List<scalar> maxIntsDisplsNorm_;
+
+        //- Last solid-side traction field for each interface
+        List<vectorField> solidZoneTractions_;
+
+        //- Maximum relative traction correction over all interfaces
+        scalar forceResidualNorm_;
+
+        //- Outer corrector
+        label outerCorr_;
+        
+        List<vectorField> fluidPoints_;
+        List<vectorField> solidPoints_;
+
+        //- Reference immersed-boundary triangle labels in global patch order
+        mutable List<labelList> referenceTriFaces_;
+
+        //- Immutable tri-surface point to global-patch point addressing
+        mutable List<labelList> referenceIbPointAddressing_;
+
+        //- Immutable local solid-mesh point addressing for every point of the
+        //  closed immersed tri-surface.  A point can occur on more than one
+        //  solid partition, so the global multiplicity is stored separately.
+        mutable List<labelList> referenceIbSolidPointAddressing_;
+        mutable List<scalarField> referenceIbSolidPointMultiplicity_;
+
+        //- Immutable coordinates of every point in the closed immersed
+        //  tri-surface.  Runtime surface positions are always formed as these
+        //  reference coordinates plus the solid total point displacement.
+        mutable List<pointField> referenceIbPoints_;
+
+        //- Switch to enable writing o FSI residual to file
+        const Switch writeResidualsToFile_;
+
+        //- Residual file pointer
+        autoPtr<OFstream> residualFilePtr_;
+
+        //- Interpolator update frequency
+        label interpolatorUpdateFrequency_;
+
+        //- List of accumulated fluid side interfaces displacements
+        mutable PtrList<vectorIOField>
+        accumulatedFluidInterfacesDisplacementsList_;
+
+    // Private Member Functions
+
+        //- Update the coupled switch based on the couplingStartTime
+        bool updateCoupled();
+
+        //- Calculate interface-to-interface list
+        void calcInterfaceToInterfaceList() const;
+
+        //- Accumulated fluid interfaces displacements
+        void calcAccumulatedFluidInterfacesDisplacements() const;
+
+        //- Return accumulated interfaces displacements
+        PtrList<vectorIOField>& accumulatedFluidInterfacesDisplacements();
+
+        //- Disallow default bitwise copy construct
+        fluidSolidIbInterface(const fluidSolidIbInterface&);
+
+        //- Disallow default bitwise assignment
+        void operator=(const fluidSolidIbInterface&);
+		
+
+
+public:
+
+    //- Runtime type information
+    TypeName("fluidSolidIbInterface");
+
+
+    // Declare run-time constructor selection table
+
+        declareRunTimeSelectionTable
+        (
+            autoPtr,
+            fluidSolidIbInterface,
+            dictionary,
+            (
+                Time& runTime,
+                const word& region
+            ),
+            (runTime, region)
+        );
+
+
+    // Constructors
+
+        //- Construct from components
+        fluidSolidIbInterface
+        (
+            const word& type,
+            Time& runTime,
+            const word& region = dynamicFvMesh::defaultRegion
+        );
+
+
+    // Selectors
+
+        //- Select constructed from fluid and solid meshes
+        static autoPtr<fluidSolidIbInterface> New
+        (
+            Time& runTime,
+            const word& region
+        );
+
+
+    // Destructor
+
+        virtual ~fluidSolidIbInterface();
+
+
+public:
+
+
+    // Member Functions
+
+        // Access
+
+            const wordList& fluidPatchNames() const
+            {
+            	return fluidPatchNames_;
+            }
+            //- Return reference to the fluid mesh
+            dynamicFvMesh& fluidMesh()
+            {
+                return fluid_().mesh();
+            }
+            
+            
+
+            //- Return const reference to the fluid mesh
+            const dynamicFvMesh& fluidMesh() const
+            {
+                return fluid_().mesh();
+            }
+
+            //- Return reference to the solid mesh
+            dynamicFvMesh& solidMesh()
+            {
+                return solid_().mesh();
+            }
+
+            //- Return const reference to the solid mesh
+            const dynamicFvMesh& solidMesh() const
+            {
+                return solid_().mesh();
+            }
+            //- Return time
+            // to-do: consider storing a reference to time
+            const Time& runTime() const
+            {
+                return fluid_().mesh().time();
+            }
+
+            //- Return sub-dictionary
+            const dictionary& fsiProperties() const
+            {
+                return fsiProperties_;
+            }
+
+            //- Return fluid model
+            const fluidModel& fluid() const
+            {
+                return fluid_();
+            }
+
+            //- Return fluid model
+            fluidModel& fluid()
+            {
+                return fluid_();
+            }
+
+            //- Return solid model
+            const solidModel& solid() const
+            {
+                return solid_();
+            }
+            
+
+            //- Return solid model
+            solidModel& solid()
+            {
+                return solid_();
+            }
+
+            //- Return solid patch indices
+            const labelList& solidPatchIndices() const
+            {
+                return solidPatchIndices_;
+            }
+		
+            //- Return fluid patch indices
+            const labelList& fluidPatchIndices() const
+            {
+                return fluidPatchIndices_;
+            }
+
+            //- Return number of global poly patches
+            const label& nGlobalPatches() const
+            {
+                return nGlobalPatches_;
+            }
+
+            //- Return outer corrector loop tolerance
+            scalar outerCorrTolerance() const
+            {
+                return outerCorrTolerance_;
+            }
+
+            //- Return interface-traction correction tolerance
+            scalar forceCorrTolerance() const
+            {
+                return forceCorrTolerance_;
+            }
+
+            //- Return the latest interface-traction correction norm
+            scalar forceResidualNorm() const
+            {
+                return forceResidualNorm_;
+            }
+
+            //- Return max numter of outer correctors
+            label nOuterCorr() const
+            {
+                return nOuterCorr_;
+            }
+
+            //- Return reference to writeResidualToFile switch
+            const Switch& writeResidualsToFile() const
+            {
+                return writeResidualsToFile_;
+            }
+
+            //- Return reference to the residualFile
+            OFstream& residualFile();
+
+            //- Is it fluid and solid coupled
+            const Switch& coupled() const
+            {
+                return coupled_;
+            }
+
+            //- Is it fluid and solid coupled
+            Switch& coupled()
+            {
+                return coupled_;
+            }
+
+            //- Return predictor switch
+            const Switch& predictor() const
+            {
+                return predictor_;
+            }
+
+            //- Return relaxation factor
+            scalar interfaceDeformationLimit() const
+            {
+                return interfaceDeformationLimit_;
+            }
+
+            //- Return fluid zones points displacements
+            List<vectorField>& fluidZonesPointsDispls()
+            {
+                return fluidZonesPointsDispls_;
+            }
+
+            //- Return fluid zones ref. points displacements
+            List<vectorField>& fluidZonesPointsDisplsRef()
+            {
+                return fluidZonesPointsDisplsRef_;
+            }
+
+            //- Return fluid zones previous points displacements
+            List<vectorField>& fluidZonesPointsDisplsPrev()
+            {
+                return fluidZonesPointsDisplsPrev_;
+            }
+
+            //- Return solid zones points displacements
+            List<vectorField>& solidZonesPointsDispls()
+            {
+                return solidZonesPointsDispls_;
+            }
+            
+            List<vectorField>& ftrpointsdispls()
+            {
+                return ftrpointsdispls_;
+            }
+            //- Return current fsi residuals
+            List<vectorField>& residuals()
+            {
+                return residuals_;
+            }
+
+            //- Return previous fsi residuals
+            List<vectorField>& residualsPrev()
+            {
+                return residualsPrev_;
+            }
+            
+            List<vectorField>& fluidPoints()
+            {
+                return fluidPoints_;
+            }
+            
+            List<vectorField>& solidPoints()
+            {
+                return solidPoints_;
+            }
+
+            //- Return immutable closed immersed-surface reference points
+            const List<pointField>& referenceIbPoints() const
+            {
+                return referenceIbPoints_;
+            }
+
+            //- Return the latest traction on the solid global patches
+            //  (solid global-patch face order, before setTraction)
+            const List<vectorField>& solidZoneTractions() const
+            {
+                return solidZoneTractions_;
+            }
+
+            //- Components of the fluid traction passed to the solid
+            //  (default (1 0 0): IB streamwise-only coupling)
+            vector couplingTractionMask() const;
+
+            //- Components of the solid displacement passed to the IB surface
+            //  (default (1 1 0): IB X-Y plane)
+            vector couplingDisplacementMask() const;
+            
+
+            //- Return solid zones ref. points displacements
+            List<vectorField>& solidZonesPointsDisplsRef()
+            {
+                return solidZonesPointsDisplsRef_;
+            }
+
+            //- Return interfaces points displacements
+            List<vectorField>& interfacesPointsDispls()
+            {
+                return interfacesPointsDispls_;
+            }
+
+            //- Return interfaces previous points displacements
+            List<vectorField>& interfacesPointsDisplsPrev()
+            {
+                return interfacesPointsDisplsPrev_;
+            }
+
+            //- Return current outer iteration
+            label& outerCorr()
+            {
+                return outerCorr_;
+            }
+
+            //- Return const current outer iteration
+            const label& outerCorr() const
+            {
+                return outerCorr_;
+            }
+		
+            //- Return maximal residuals norm
+            List<scalar>& maxResidualsNorm()
+            {
+                return maxResidualsNorm_;
+            }
+
+            //- Return const maximal residuals norm
+            const List<scalar>& maxResidualsNorm() const
+            {
+                return maxResidualsNorm_;
+            }
+
+            //- Return interfaces displacements norm
+            List<scalar>& maxIntsDisplsNorm()
+            {
+                return maxIntsDisplsNorm_;
+            }
+
+            //- Return const interfaces displacements norm
+            const List<scalar>& maxIntsDisplsNorm() const
+            {
+                return maxIntsDisplsNorm_;
+            }
+
+            //- Return const access to the interface-to-interface list
+            const PtrList<interfaceToInterfaceIbMapping>&
+                interfaceToInterfaceList() const;
+
+            //- Return const access to the additional mesh correction switch
+            const Switch& additionalMeshCorrection() const
+            {
+                return additionalMeshCorrection_;
+            }
+
+
+        // Edit
+
+            //- Return the current force on the interface given the zone and
+            //  zone traction field
+            vector totalForceOnInterface
+            (
+                const standAlonePatch& zone, const vectorField& zoneTraction
+            ) const;
+
+            //- Update the size of the time-step
+            virtual void setDeltaT(Time& runTime);
+
+            //- Evolve the interface
+            virtual bool evolve(){};
+
+            //- Initialize fields
+            virtual void initializeFields();
+
+            //- Update interpolator
+            virtual void updateInterpolatorAndGlobalPatches();
+
+            //- Move fluid mesh
+            virtual void moveFluidMesh();
+
+            //- Update interface force
+            virtual void updateForce();
+            
+            scalar updatedispls();
+            
+            const labelList& faceToGlobalAddr(label interfaceI) const;
+            
+            const labelList& pointToGlobalAddr(label interfaceI) const;
+            
+            template<class Type>
+            tmp<Field<Type> > patchFaceToGlobal
+            (
+                const Field<Type>& pField,label interfaceI
+            ) const;
+            
+            //- Patch viscous force (N/m2)
+            virtual vectorField patchViscousForce
+            (
+                const label patchID
+            ) const;
+
+            //- Patch pressure force (N/m2)
+            virtual tmp<scalarField> patchPressureForce
+            (
+                const label patchID
+            ) const;
+            virtual tmp<vectorField> patch_pressureForce
+            (
+                const label patchID
+            ) const;
+            
+            virtual tmp<scalarField> patchPressureForceinter
+            (
+                const label patchID
+            ) const;
+            
+            //- Face zone viscous force (N/m2)
+            virtual tmp<vectorField> faceZoneViscousForce
+            (
+                const label interfaceI
+            ) const;
+
+            //- Face zone pressure force (N/m2)
+            virtual tmp<scalarField> faceZonePressureForce
+            (
+                const label interfaceI
+            ) const;                                   
+            
+            faceList overfaceset(label interfaceI);
+            const standAlonePatch& globalploypatch(label interfaceI)const;
+
+            //- Update interface force
+            scalar updateResidual();
+
+            //- Update movingWallPressure boundary condition acceleration, if
+            //  found
+            virtual void updateMovingWallPressureAcceleration();
+
+            //- Update elasticWallPressure boundary condition acceleration, if
+            //  found
+            virtual void updateElasticWallPressureAcceleration();
+
+            //- Sync the fluidZonePointsDispl field across processors
+            virtual void syncFluidZonePointsDispl
+            (
+                List<vectorField>& fluidZonesPointsDispls
+            );
+
+            //- Write fields
+            virtual void writeFields(const Time& runTime);
+};
+
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+} // End namespace Foam
+
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+#endif
+
+// ************************************************************************* //

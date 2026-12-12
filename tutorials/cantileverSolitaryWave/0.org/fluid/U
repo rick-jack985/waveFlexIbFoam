@@ -1,0 +1,59 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | foam-extend: Open Source CFD                    |
+|  \\    /   O peration     | Version:     4.0                                |
+|   \\  /    A nd           | Web:         http://www.foam-extend.org         |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    location    "0/fluid";
+    object      U;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+dimensions      [0 1 -1 0 0 0 0];
+
+internalField   uniform (0 0 0);
+
+boundaryField
+{
+    interface
+    {
+        type            immersedBoundary;
+        refValue        uniform (0 0 0);
+        refGradient     uniform (0 0 0);
+        fixesValue      true;
+        setDeadCellValue yes;
+        deadCellValue   (0 0 0);
+        value           nonuniform 0();
+    }
+    inlet
+    {
+        type            waveVelocity;
+        waveDictName    waveDict;
+        value           uniform (0 0 0);
+    }
+    outlet
+    {
+        type            waveAbsorption2DVelocity;
+        value           uniform (0 0 0);
+    }
+    atmosphere
+    {
+        type            pressureInletOutletVelocity;
+        value           uniform (0 0 0);
+    }
+    seabed
+    {
+        type            fixedValue;
+        value           uniform (0 0 0);
+    }
+    sides
+    {
+        type            symmetryPlane;
+    }
+}

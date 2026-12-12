@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use waveFlexIbFoam in your research, please cite the accompanying article."
+title: "waveFlexIbFoam: An Immersed-Boundary Framework for Wave Interaction with Flexible Coastal Structures"
+type: software
+license: GPL-3.0-or-later
+repository-code: "https://github.com/rick-jack985/waveFlexIbFoam"
+authors:
+  - family-names: Gao
+    given-names: Yuan
+    affiliation: "Department of Hydraulic Engineering, Tsinghua University"
+  - family-names: Liu
+    given-names: Xuchen
+    affiliation: "Department of Hydraulic Engineering, Tsinghua University"
+  - family-names: Yuan
+    given-names: Jing
+    affiliation: "Department of Hydraulic Engineering, Tsinghua University"
+    email: yuanj2021@mail.tsinghua.edu.cn
+preferred-citation:
+  type: article
+  title: "waveFlexIbFoam: An Immersed-Boundary Framework for Wave Interaction with Flexible Coastal Structures"
+  journal: "Coastal Engineering"
+  authors:
+    - family-names: Gao
+      given-names: Yuan
+    - family-names: Liu
+      given-names: Xuchen
+    - family-names: Yuan
+      given-names: Jing

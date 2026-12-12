@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_dir="$(cd "$(dirname "$0")" && pwd)"
+source "$repo_dir/scripts/env.sh"
+
+clean_dir()
+{
+    local source_dir="$1"
+    if [[ -d "$source_dir" ]]; then
+        (cd "$source_dir" && wclean)
+        rm -rf "$source_dir/lnInclude"
+    fi
+}
+
+clean_dir "$repo_dir/applications/solvers/waveFlexIbFoam"
+clean_dir "$repo_dir/src/immersedBoundaryDynamicMesh"
+clean_dir "$repo_dir/src/coupling"
+clean_dir "$repo_dir/src/blockCoupledSolids4FoamTools"
+clean_dir "$repo_dir/src/immersedBoundaryForce"
+clean_dir "$repo_dir/src/turbulenceModels"
+clean_dir "$repo_dir/src/immersedBoundaryTurbulence"
+clean_dir "$repo_dir/src/immersedBoundary"
+clean_dir "$repo_dir/src/waves/waveAbsorption"
+clean_dir "$repo_dir/src/waves/waveGeneration"
+
+rm -rf "$repo_dir/platforms"
+find "$repo_dir/src" "$repo_dir/applications" -name '*.dep' -delete
+echo "Cleaned waveFlexIbFoam build artifacts."

@@ -1,0 +1,11 @@
+EXE_INC = \
+    -DOFVERSION=40 \
+    -DOFFLAVOUR=1 \
+    -I$(LIB_SRC)/finiteVolume/lnInclude \
+    -I./waveVelocity/velProfiles \
+    -I../common \
+    -I../common/checks \
+    -I../common/calculateWaterLevel
+
+LIB_LIBS = \
+    -lfiniteVolume

@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_dir="$(cd "$(dirname "$0")" && pwd)"
+source "$repo_dir/scripts/env.sh"
+export WM_NCOMPPROCS="${WM_NCOMPPROCS:-8}"
+
+if [[ -z "${SOLIDS4FOAM_SRC:-}" || ! -d "$SOLIDS4FOAM_SRC/src/solids4FoamModels" ]]; then
+    echo "Error: SOLIDS4FOAM_SRC is not set or missing src/solids4FoamModels." >&2
+    echo "Set SOLIDS4FOAM_SRC=/path/to/solids4foam before running ./Allwmake." >&2
+    exit 1
+fi
+
+if [[ ! -d "$SOLIDS4FOAM_SRC/src/solids4FoamModels/lnInclude" ]]; then
+    if [[ -w "$SOLIDS4FOAM_SRC/src/solids4FoamModels" ]]; then
+        echo "=== Generating lnInclude in $SOLIDS4FOAM_SRC/src/solids4FoamModels ==="
+        (cd "$SOLIDS4FOAM_SRC/src/solids4FoamModels" && wmakeLnInclude .)
+    else
+        echo "Error: Missing $SOLIDS4FOAM_SRC/src/solids4FoamModels/lnInclude (compile solids4Foam first)." >&2
+        exit 1
+    fi
+fi
+
+if [[ ! -f "$WAVEFLEXIB_BASE_LIBBIN/libsolids4FoamModels.so" && ! -f "$WAVEFLEXIB_BASE_LIBBIN/libsolids4FoamModels.dylib" ]]; then
+    echo "Error: libsolids4FoamModels.so not found in WAVEFLEXIB_BASE_LIBBIN ($WAVEFLEXIB_BASE_LIBBIN)." >&2
+    echo "Compile solids4Foam against foam-extend 4.0 first, or set SOLIDS4FOAM_LIBBIN=/path/to/lib." >&2
+    exit 1
+fi
+
+if [[ -z "${EIGEN3_INC_DIR:-}" || ! -f "$EIGEN3_INC_DIR/Eigen/Core" || ! -d "$EIGEN3_INC_DIR/unsupported/Eigen" ]]; then
+    echo "Error: Eigen3 headers (Eigen/Core and unsupported/Eigen) not found." >&2
+    echo "Install libeigen3-dev or set EIGEN3_INC_DIR=/path/to/eigen3." >&2
+    exit 1
+fi
+
+build_library()
+{
+    local source_dir="$1"
+    local expected_lib="$2"
+    echo "=== Building ${source_dir#$repo_dir/} ==="
+    rm -f "$FOAM_USER_LIBBIN/$expected_lib"
+    (cd "$source_dir" && wmake libso)
+    if [[ ! -f "$FOAM_USER_LIBBIN/$expected_lib" ]]; then
+        echo "Error: Failed to build $FOAM_USER_LIBBIN/$expected_lib" >&2
+        exit 1
+    fi
+}
+
+build_library "$repo_dir/src/waves/waveGeneration"            "libwaveFlexIbWaveGeneration.so"
+build_library "$repo_dir/src/waves/waveAbsorption"            "libwaveFlexIbWaveAbsorption.so"
+build_library "$repo_dir/src/immersedBoundary"                "libwaveFlexIbImmersedBoundary.so"
+build_library "$repo_dir/src/immersedBoundaryTurbulence"      "libwaveFlexIbImmersedBoundaryTurbulence.so"
+build_library "$repo_dir/src/turbulenceModels"                "libwaveFlexIbTurbulenceModels.so"
+build_library "$repo_dir/src/immersedBoundaryForce"           "libwaveFlexIbForces.so"
+build_library "$repo_dir/src/blockCoupledSolids4FoamTools"    "libblockCoupledSolids4FoamTools.so"
+build_library "$repo_dir/src/coupling"                        "libwaveFlexIbModels.so"
+build_library "$repo_dir/src/immersedBoundaryDynamicMesh"     "libwaveFlexIbDynamicMesh.so"
+
+echo "=== Building applications/solvers/waveFlexIbFoam ==="
+rm -f "$FOAM_USER_APPBIN/waveFlexIbFoam"
+(cd "$repo_dir/applications/solvers/waveFlexIbFoam" && wmake)
+if [[ ! -x "$FOAM_USER_APPBIN/waveFlexIbFoam" ]]; then
+    echo "Error: Failed to build $FOAM_USER_APPBIN/waveFlexIbFoam" >&2
+    exit 1
+fi
+
+echo ""
+echo "waveFlexIbFoam build complete."
+echo "Solver binary : $FOAM_USER_APPBIN/waveFlexIbFoam"
+echo "Libraries     : $FOAM_USER_LIBBIN"

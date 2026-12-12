@@ -1,0 +1,35 @@
+# Isolated build outputs
+platforms/
+
+# OpenFOAM wmake intermediates
+**/lnInclude/
+**/Make/linux64*
+**/*.dep
+**/*.o
+**/*.so
+**/*.a
+
+# Tutorial generated meshes, run outputs, and logs
+tutorials/**/0/
+tutorials/**/[1-9]*
+tutorials/**/0.[0-9]*
+tutorials/**/processor*
+tutorials/**/postProcessing/
+tutorials/**/waveGauges/
+tutorials/**/strainGauges/
+tutorials/**/constant/fluid/polyMesh/
+tutorials/**/constant/fluid/triSurface/
+tutorials/**/constant/solid/polyMesh/
+tutorials/**/constant/polyMesh
+tutorials/**/constant/triSurface
+tutorials/**/system/cellSetDict
+tutorials/**/system/refineMeshDict
+tutorials/**/system/setFieldsDict
+tutorials/**/log.*
+tutorials/**/*.bin
+tutorials/**/*.bin.geom
+tutorials/**/*.csv
+
+# Editor artifacts
+.DS_Store
+*~

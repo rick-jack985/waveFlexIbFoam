@@ -1,0 +1,6 @@
+kOmegaSSTIbY.C
+twoPhaseImmersedBoundaryOmegaPhaseSeparatedUWallFunctionFvPatchScalarField.C
+twoPhaseImmersedBoundaryKWallFunctionFvPatchScalarField.C
+twoPhaseImmersedBoundaryVelocityWallFunctionFvPatchVectorField.C
+
+LIB = $(FOAM_USER_LIBBIN)/libwaveFlexIbTurbulenceModels

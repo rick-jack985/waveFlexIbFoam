@@ -1,0 +1,4 @@
+movingFsiImmersedBoundary/movingFsiImmersedBoundary.C
+immersedBoundaryFsiFvMesh/immersedBoundaryFsiFvMesh.C
+
+LIB = $(FOAM_USER_LIBBIN)/libwaveFlexIbDynamicMesh

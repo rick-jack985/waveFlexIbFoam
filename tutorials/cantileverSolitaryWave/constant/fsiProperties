@@ -1,0 +1,58 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | foam-extend: Open Source CFD                    |
+|  \\    /   O peration     | Version:     4.0                                |
+|   \\  /    A nd           | Web:         http://www.foam-extend.org         |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      fsiProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+fluidSolidInterface Ibm;
+
+IbmCoeffs
+{
+    solidPatch                         interface;
+    fluidPatch                         interface;
+
+    // Partitioned Dirichlet-Neumann strong coupling parameters
+    relaxationFactor                   0.2;
+    relaxationFactorMin                0.02;
+    relaxationFactorMax                0.4;
+
+    outerCorrTolerance                 5e-3;
+    minimumOuterCorrections            2;
+    nOuterCorr                         100;
+
+    restartHistoryTolerance            1e-12;
+    minimumSolidJacobian               0.2;
+    maximumMissingForceTriangles       2;
+    maximumForceMappingRelativeError   0.1;
+    forceMappingAbsoluteScale          1e-3;
+    immersedSurfaceBoundsTolerance     1e-8;
+    predictSolid                       yes;
+
+    // Advance fluid-only wave propagation for t < 6.5 s, then activate
+    // strong two-way fluid-structure coupling before the solitary wave
+    // reaches the cantilever at x = 11.430 m.
+    coupled                            no;
+    couplingStartTime                  6.5;
+
+    // 2D plane-strain slab in the x-z plane (roller symmetry on y faces)
+    interfaceTransferMethod            directMap;
+    couplingTractionMask               (1 0 0);
+    couplingDisplacementMask           (1 0 1);
+
+    couplingHistory
+    {
+        traction        "$FOAM_CASE/history_traction.bin";
+        displacement    "$FOAM_CASE/history_displacement.bin";
+    }
+}
